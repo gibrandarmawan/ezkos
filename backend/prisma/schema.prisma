@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  phone     String   @unique
+  waPhone   String?  @unique @map("wa_phone")
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at")
+
+  properties         Property[]
+  leases             Lease[]
+  payments           Payment[]
+  maintenanceRequests MaintenanceRequest[]
+  waMessages         WaMessage[]
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model Property {
+  id         String   @id @default(uuid())
+  ownerId    String   @map("owner_id")
+  name       String
+  address    String
+  city       String
+  totalUnits Int      @map("total_units")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  owner User   @relation(fields: [ownerId], references: [id])
+  units Unit[]
+
+  @@map("properties")
+}
+
+model Unit {
+  id         String     @id @default(uuid())
+  propertyId String     @map("property_id")
+  unitNumber String     @map("unit_number")
+  floor      Int?
+  rentAmount Float      @map("rent_amount")
+  status     UnitStatus @default(VACANT)
+
+  property            Property             @relation(fields: [propertyId], references: [id])
+  leases              Lease[]
+  maintenanceRequests MaintenanceRequest[]
+
+  @@map("units")
+}
+
+model Lease {
+  id          String      @id @default(uuid())
+  unitId      String      @map("unit_id")
+  tenantId    String      @map("tenant_id")
+  startDate   DateTime    @map("start_date")
+  endDate     DateTime    @map("end_date")
+  monthlyRent Float       @map("monthly_rent")
+  status      LeaseStatus @default(ACTIVE)
+
+  unit     Unit      @relation(fields: [unitId], references: [id])
+  tenant   User      @relation(fields: [tenantId], references: [id])
+  payments Payment[]
+
+  @@map("leases")
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  leaseId   String        @map("lease_id")
+  tenantId  String        @map("tenant_id")
+  amount    Float
+  status    PaymentStatus @default(PENDING)
+  proofUrl  String?       @map("proof_url")
+  dueDate   DateTime      @map("due_date")
+  paidAt    DateTime?     @map("paid_at")
+
+  lease  Lease @relation(fields: [leaseId], references: [id])
+  tenant User  @relation(fields: [tenantId], references: [id])
+
+  @@map("payments")
+}
+
+model MaintenanceRequest {
+  id          String            @id @default(uuid())
+  unitId      String            @map("unit_id")
+  tenantId    String            @map("tenant_id")
+  category    String
+  description String
+  priority    Priority          @default(MEDIUM)
+  status      MaintenanceStatus @default(OPEN)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  resolvedAt  DateTime?         @map("resolved_at")
+
+  unit   Unit @relation(fields: [unitId], references: [id])
+  tenant User @relation(fields: [tenantId], references: [id])
+
+  @@map("maintenance_requests")
+}
+
+model WaMessage {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  direction Direction
+  content   String
+  mediaUrl  String?   @map("media_url")
+  intent    String?
+  sentAt    DateTime  @default(now()) @map("sent_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("wa_messages")
+}
+
+model Notification {
+  id          String             @id @default(uuid())
+  userId      String             @map("user_id")
+  type        String
+  message     String
+  status      NotificationStatus @default(SCHEDULED)
+  scheduledAt DateTime           @map("scheduled_at")
+  sentAt      DateTime?          @map("sent_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  TENANT
+}
+
+enum UnitStatus {
+  VACANT
+  OCCUPIED
+  UNDER_MAINTENANCE
+}
+
+enum LeaseStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum MaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  URGENT
+}
+
+enum Direction {
+  IN
+  OUT
+}
+
+enum NotificationStatus {
+  SCHEDULED
+  SENT
+  FAILED
+}
