@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle, Wrench } from 'lucide-react'
 import { api } from '../lib/api'
 import { useFetch } from '../lib/useFetch'
 import type { MaintenanceStatus } from '../types'
@@ -23,17 +24,21 @@ export function Maintenance() {
 
   return (
     <div>
-      <PageHeader title="Maintenance" description="Laporan kerusakan dari penyewa." />
+      <PageHeader
+        title="Maintenance"
+        description="Laporan kerusakan dari penyewa."
+        icon={<Wrench className="h-5 w-5" />}
+      />
 
       <div className="mb-4 flex gap-1.5">
         {(['ALL', ...STATUSES] as const).map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+            className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors ${
               filter === s
                 ? 'bg-[var(--color-brand)] text-white'
-                : 'border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface)]'
+                : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]'
             }`}
           >
             {s === 'ALL' ? 'All' : s.replace('_', ' ')}
@@ -44,18 +49,23 @@ export function Maintenance() {
       {loading && <Loading />}
       {error && <ErrorBanner message={error} />}
 
-      {!loading && !error && filtered.length === 0 && <EmptyState label="Tidak ada laporan kerusakan." />}
+      {!loading && !error && filtered.length === 0 && (
+        <EmptyState icon={<Wrench className="h-5 w-5" />} label="Tidak ada laporan kerusakan." />
+      )}
 
       {!loading && !error && filtered.length > 0 && (
         <div className="space-y-3">
           {filtered.map((request) => (
             <div
               key={request.id}
-              className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+              className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-md"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
+                    {request.priority === 'URGENT' && (
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
+                    )}
                     <p className="font-medium text-[var(--color-text)]">{request.category}</p>
                     <Badge tone={request.priority === 'URGENT' ? 'red' : undefined}>{request.priority}</Badge>
                   </div>

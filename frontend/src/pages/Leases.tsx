@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ClipboardList, Plus } from 'lucide-react'
 import { api } from '../lib/api'
 import { useFetch } from '../lib/useFetch'
 import type { LeaseStatus } from '../types'
@@ -30,18 +31,23 @@ export function Leases() {
       <PageHeader
         title="Leases"
         description="Semua kontrak sewa aktif dan riwayatnya."
-        actions={<Button onClick={() => setShowCreate(true)}>+ New lease</Button>}
+        icon={<ClipboardList className="h-5 w-5" />}
+        actions={
+          <Button onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4" /> New lease
+          </Button>
+        }
       />
 
       {loading && <Loading />}
       {error && <ErrorBanner message={error} />}
 
       {!loading && !error && (leases?.length ?? 0) === 0 && (
-        <EmptyState label="Belum ada kontrak sewa." />
+        <EmptyState icon={<ClipboardList className="h-5 w-5" />} label="Belum ada kontrak sewa." />
       )}
 
       {!loading && !error && (leases?.length ?? 0) > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--color-border)] text-xs text-[var(--color-text-muted)]">
               <tr>
@@ -55,7 +61,7 @@ export function Leases() {
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
               {leases!.map((lease) => (
-                <tr key={lease.id}>
+                <tr key={lease.id} className="transition-colors hover:bg-[var(--color-surface-hover)]">
                   <td className="px-4 py-3 font-medium text-[var(--color-text)]">
                     {lease.tenant?.name ?? '—'}
                   </td>

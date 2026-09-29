@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Building2, Plus } from 'lucide-react'
 import { api } from '../lib/api'
 import { useFetch } from '../lib/useFetch'
 import type { Property, User } from '../types'
@@ -18,8 +19,11 @@ export function Properties() {
       <PageHeader
         title="Properties"
         description="Semua properti yang dikelola."
+        icon={<Building2 className="h-5 w-5" />}
         actions={
-          <Button onClick={() => setShowCreate(true)}>+ Add property</Button>
+          <Button onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4" /> Add property
+          </Button>
         }
       />
 
@@ -27,7 +31,10 @@ export function Properties() {
       {error && <ErrorBanner message={error} />}
 
       {!loading && !error && (properties?.length ?? 0) === 0 && (
-        <EmptyState label="Belum ada properti. Tambahkan properti pertama Anda." />
+        <EmptyState
+          icon={<Building2 className="h-5 w-5" />}
+          label="Belum ada properti. Tambahkan properti pertama Anda."
+        />
       )}
 
       {!loading && !error && (properties?.length ?? 0) > 0 && (
@@ -55,16 +62,32 @@ export function Properties() {
 function PropertyCard({ property }: { property: Property }) {
   const units = property.units ?? []
   const occupied = units.filter((u) => u.status === 'OCCUPIED').length
+  const initials = property.name
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
 
   return (
     <Link
       to={`/properties/${property.id}`}
-      className="block rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 transition-colors hover:border-[var(--color-brand)]"
+      className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-[var(--color-brand)] hover:shadow-md"
     >
-      <p className="font-semibold text-[var(--color-text)]">{property.name}</p>
-      <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-        {property.address}, {property.city}
-      </p>
+      <div className="flex items-center gap-3">
+        <div
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-sm font-bold text-white"
+          style={{ backgroundColor: property.logoColor || 'var(--color-brand)' }}
+        >
+          {initials}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-[var(--color-text)]">{property.name}</p>
+          <p className="truncate text-sm text-[var(--color-text-muted)]">
+            {property.address}, {property.city}
+          </p>
+        </div>
+      </div>
       <div className="mt-4 flex items-center justify-between text-sm">
         <span className="text-[var(--color-text-muted)]">
           {occupied}/{units.length || property.totalUnits} occupied

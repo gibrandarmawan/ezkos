@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express'
 import twilio from 'twilio'
 import prisma from '../lib/prisma'
+import { validateTwilioSignature } from '../middleware/twilioSignature'
+import { downloadTwilioMedia } from '../lib/downloadTwilioMedia'
 
 const router = Router()
 
@@ -35,13 +37,14 @@ const MENU = `Halo! Silakan pilih:
 2. Laporkan kerusakan
 3. Bantuan`
 
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateTwilioSignature, async (req: Request, res: Response) => {
   const twiml = new twilio.twiml.MessagingResponse()
 
   try {
     const from = req.body.From?.replace('whatsapp:', '').replace('+', '')
     const body = req.body.Body || ''
     const mediaUrl = req.body.MediaUrl0 || null
+    const mediaContentType = req.body.MediaContentType0 || undefined
     const numMedia = parseInt(req.body.NumMedia || '0')
 
     // Find user by WA phone
@@ -94,10 +97,20 @@ router.post('/', async (req: Request, res: Response) => {
           return
         }
 
+        // Re-host the proof photo ourselves — Twilio's media URL requires our
+        // Twilio credentials to fetch and isn't guaranteed to stay valid, so
+        // the dashboard couldn't otherwise display it.
+        let proofUrl = mediaUrl
+        try {
+          proofUrl = await downloadTwilioMedia(mediaUrl, mediaContentType)
+        } catch (mediaError) {
+          console.error('Failed to re-host payment proof, falling back to Twilio URL:', mediaError)
+        }
+
         // Update payment with proof
         await prisma.payment.update({
           where: { id: payment.id },
-          data: { proofUrl: mediaUrl, status: 'PENDING' }
+          data: { proofUrl, status: 'PENDING' }
         })
 
         twiml.message('Bukti pembayaran diterima! Kami akan verifikasi segera.')

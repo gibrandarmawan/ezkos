@@ -24,6 +24,11 @@ export interface Property {
   address: string
   city: string
   totalUnits: number
+  description: string | null
+  logoColor: string | null
+  bankName: string | null
+  bankAccountNumber: string | null
+  bankAccountName: string | null
   createdAt: string
   owner?: UserSummary
   units?: Unit[]

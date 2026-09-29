@@ -42,9 +42,9 @@ router.get('/:id', async (req, res) => {
 // Create property
 router.post('/', async (req, res) => {
   try {
-    const { ownerId, name, address, city, totalUnits } = req.body
+    const { ownerId, name, address, city, totalUnits, description, logoColor, bankName, bankAccountNumber, bankAccountName } = req.body
     const property = await prisma.property.create({
-      data: { ownerId, name, address, city, totalUnits }
+      data: { ownerId, name, address, city, totalUnits, description, logoColor, bankName, bankAccountNumber, bankAccountName }
     })
     res.status(201).json(property)
   } catch (error) {
@@ -55,10 +55,10 @@ router.post('/', async (req, res) => {
 // Update property
 router.put('/:id', async (req, res) => {
   try {
-    const { name, address, city, totalUnits } = req.body
+    const { name, address, city, totalUnits, description, logoColor, bankName, bankAccountNumber, bankAccountName } = req.body
     const property = await prisma.property.update({
       where: { id: req.params.id },
-      data: { name, address, city, totalUnits }
+      data: { name, address, city, totalUnits, description, logoColor, bankName, bankAccountNumber, bankAccountName }
     })
     res.json(property)
   } catch (error) {

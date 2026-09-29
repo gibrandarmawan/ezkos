@@ -42,7 +42,7 @@ export function Badge({ children, tone }: { children: ReactNode; tone?: Tone }) 
   const resolved = tone ?? (typeof children === 'string' ? STATUS_TONE[children] : undefined) ?? 'gray'
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONES[resolved]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${TONES[resolved]}`}
     >
       {children}
     </span>

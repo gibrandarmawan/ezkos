@@ -7,12 +7,13 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  phone     String   @unique
-  waPhone   String?  @unique @map("wa_phone")
-  role      Role
-  createdAt DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid())
+  name         String
+  phone        String   @unique
+  waPhone      String?  @unique @map("wa_phone")
+  role         Role
+  passwordHash String?  @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   properties         Property[]
   leases             Lease[]
@@ -25,13 +26,18 @@ model User {
 }
 
 model Property {
-  id         String   @id @default(uuid())
-  ownerId    String   @map("owner_id")
-  name       String
-  address    String
-  city       String
-  totalUnits Int      @map("total_units")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id                String   @id @default(uuid())
+  ownerId           String   @map("owner_id")
+  name              String
+  address           String
+  city              String
+  totalUnits        Int      @map("total_units")
+  description       String?
+  logoColor         String?  @map("logo_color")
+  bankName          String?  @map("bank_name")
+  bankAccountNumber String?  @map("bank_account_number")
+  bankAccountName   String?  @map("bank_account_name")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   owner User   @relation(fields: [ownerId], references: [id])
   units Unit[]

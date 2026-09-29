@@ -1,35 +1,52 @@
 import { useState } from 'react'
+import { FileSpreadsheet, Pencil, Plus, Users as UsersIcon } from 'lucide-react'
 import { api } from '../lib/api'
 import { useFetch } from '../lib/useFetch'
-import type { Role } from '../types'
+import type { Role, User } from '../types'
 import { formatDate } from '../lib/format'
 import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/Badge'
 import { Loading, EmptyState, ErrorBanner } from '../components/Feedback'
 import { Modal } from '../components/Modal'
 import { Button, Field, Input, Select } from '../components/Form'
+import { ImportUsersModal } from '../components/ImportUsersModal'
+import { EditUserModal } from '../components/EditUserModal'
 
 const ROLES: Role[] = ['OWNER', 'MANAGER', 'TENANT']
 
 export function Users() {
   const { data: users, loading, error, reload } = useFetch(() => api.users.list())
   const [showCreate, setShowCreate] = useState(false)
+  const [showImport, setShowImport] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | null>(null)
 
   return (
     <div>
       <PageHeader
         title="Users"
         description="Pemilik, pengelola, dan penyewa terdaftar."
-        actions={<Button onClick={() => setShowCreate(true)}>+ Add user</Button>}
+        icon={<UsersIcon className="h-5 w-5" />}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setShowImport(true)}>
+              <FileSpreadsheet className="h-4 w-4" /> Import from Excel
+            </Button>
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus className="h-4 w-4" /> Add user
+            </Button>
+          </div>
+        }
       />
 
       {loading && <Loading />}
       {error && <ErrorBanner message={error} />}
 
-      {!loading && !error && (users?.length ?? 0) === 0 && <EmptyState label="Belum ada pengguna." />}
+      {!loading && !error && (users?.length ?? 0) === 0 && (
+        <EmptyState icon={<UsersIcon className="h-5 w-5" />} label="Belum ada pengguna." />
+      )}
 
       {!loading && !error && (users?.length ?? 0) > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--color-border)] text-xs text-[var(--color-text-muted)]">
               <tr>
@@ -38,11 +55,12 @@ export function Users() {
                 <th className="px-4 py-3 font-medium">WhatsApp</th>
                 <th className="px-4 py-3 font-medium">Role</th>
                 <th className="px-4 py-3 font-medium">Joined</th>
+                <th className="px-4 py-3 font-medium" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
               {users!.map((user) => (
-                <tr key={user.id}>
+                <tr key={user.id} className="transition-colors hover:bg-[var(--color-surface-hover)]">
                   <td className="px-4 py-3 font-medium text-[var(--color-text)]">{user.name}</td>
                   <td className="px-4 py-3 text-[var(--color-text-muted)]">{user.phone}</td>
                   <td className="px-4 py-3 text-[var(--color-text-muted)]">{user.waPhone ?? '—'}</td>
@@ -50,6 +68,15 @@ export function Users() {
                     <Badge>{user.role}</Badge>
                   </td>
                   <td className="px-4 py-3 text-[var(--color-text-muted)]">{formatDate(user.createdAt)}</td>
+                  <td className="px-4 py-3">
+                    <Button
+                      variant="secondary"
+                      className="!px-2.5 !py-1.5 !text-xs"
+                      onClick={() => setEditingUser(user)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -62,6 +89,26 @@ export function Users() {
           onClose={() => setShowCreate(false)}
           onCreated={() => {
             setShowCreate(false)
+            reload()
+          }}
+        />
+      )}
+
+      {showImport && (
+        <ImportUsersModal
+          onClose={() => setShowImport(false)}
+          onImported={() => {
+            reload()
+          }}
+        />
+      )}
+
+      {editingUser && (
+        <EditUserModal
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onSaved={() => {
+            setEditingUser(null)
             reload()
           }}
         />

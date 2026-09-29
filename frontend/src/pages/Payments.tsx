@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Plus, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { useFetch } from '../lib/useFetch'
 import type { Payment, PaymentStatus } from '../types'
@@ -42,7 +43,12 @@ export function Payments() {
       <PageHeader
         title="Payments"
         description="Verifikasi bukti pembayaran dan kelola tagihan."
-        actions={<Button onClick={() => setShowCreate(true)}>+ New bill</Button>}
+        icon={<Wallet className="h-5 w-5" />}
+        actions={
+          <Button onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4" /> New bill
+          </Button>
+        }
       />
 
       <div className="mb-4 flex gap-1.5">
@@ -50,10 +56,10 @@ export function Payments() {
           <button
             key={f.value}
             onClick={() => setFilter(f.value)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+            className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors ${
               filter === f.value
                 ? 'bg-[var(--color-brand)] text-white'
-                : 'border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface)]'
+                : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]'
             }`}
           >
             {f.label}
@@ -64,10 +70,12 @@ export function Payments() {
       {loading && <Loading />}
       {error && <ErrorBanner message={error} />}
 
-      {!loading && !error && filtered.length === 0 && <EmptyState label="Tidak ada data pembayaran." />}
+      {!loading && !error && filtered.length === 0 && (
+        <EmptyState icon={<Wallet className="h-5 w-5" />} label="Tidak ada data pembayaran." />
+      )}
 
       {!loading && !error && filtered.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--color-border)] text-xs text-[var(--color-text-muted)]">
               <tr>
@@ -82,7 +90,7 @@ export function Payments() {
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
               {filtered.map((payment) => (
-                <tr key={payment.id}>
+                <tr key={payment.id} className="transition-colors hover:bg-[var(--color-surface-hover)]">
                   <td className="px-4 py-3 font-medium text-[var(--color-text)]">
                     {payment.tenant?.name ?? '—'}
                   </td>

@@ -3,3 +3,6 @@ node_modules
 .env
 
 /generated/prisma
+
+# Re-hosted WhatsApp media (payment proofs) — user-uploaded, not source
+/uploads

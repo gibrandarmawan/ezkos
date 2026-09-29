@@ -20,6 +20,7 @@ class ApiError extends Error {
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     ...options,
   })
   const data = await res.json().catch(() => null)
@@ -29,11 +30,31 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return data as T
 }
 
+export interface Session {
+  id: string
+  name: string
+  phone: string
+  role: 'OWNER' | 'MANAGER'
+}
+
 export const api = {
+  auth: {
+    login: (phone: string, password: string) =>
+      request<Session>('/auth/login', { method: 'POST', body: JSON.stringify({ phone, password }) }),
+    logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
+    me: () => request<Session>('/auth/me'),
+  },
   users: {
     list: () => request<User[]>('/users'),
     create: (body: Partial<User>) =>
       request<User>('/users', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id: string, body: Partial<User>) =>
+      request<User>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    bulkCreate: (users: Partial<User>[]) =>
+      request<{ created: User[]; failed: { row: number; name: string; phone: string; error: string }[] }>(
+        '/users/bulk',
+        { method: 'POST', body: JSON.stringify({ users }) },
+      ),
   },
   properties: {
     list: () => request<Property[]>('/properties'),
