@@ -6,13 +6,16 @@
   "scripts": {
     "dev": "nodemon --exec ts-node src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "user:create": "ts-node src/scripts/create-staff.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.5.0",
     "@types/twilio": "^3.19.2",
     "dotenv": "^17.3.1",
@@ -23,7 +26,10 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
+    "cors": "^2.8.6",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "node-cron": "^4.6.0",
     "twilio": "^5.13.1"
   }
 }

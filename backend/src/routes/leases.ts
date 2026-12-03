@@ -1,12 +1,18 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma'
+import { canManageProperty, ownerScope } from '../lib/access'
 
 const router = Router()
+
+function leaseScope(ownerId?: string) {
+  return ownerId ? { unit: { property: { ownerId } } } : {}
+}
 
 // Get all leases
 router.get('/', async (req, res) => {
   try {
     const leases = await prisma.lease.findMany({
+      where: leaseScope(ownerScope(req.user!)?.ownerId),
       include: {
         unit: true,
         tenant: {
@@ -23,8 +29,8 @@ router.get('/', async (req, res) => {
 // Get single lease
 router.get('/:id', async (req, res) => {
   try {
-    const lease = await prisma.lease.findUnique({
-      where: { id: req.params.id },
+    const lease = await prisma.lease.findFirst({
+      where: { id: req.params.id, ...leaseScope(ownerScope(req.user!)?.ownerId) },
       include: {
         unit: true,
         tenant: {
@@ -44,6 +50,16 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { unitId, tenantId, startDate, endDate, monthlyRent } = req.body
+
+    const unit = await prisma.unit.findUnique({
+      where: { id: unitId },
+      include: { property: { select: { ownerId: true } } }
+    })
+    if (!unit) return res.status(404).json({ error: 'Unit not found' })
+    if (!canManageProperty(req.user!, unit.property.ownerId)) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses ke unit ini' })
+    }
+
     const lease = await prisma.lease.create({
       data: {
         unitId,
@@ -66,9 +82,18 @@ router.post('/', async (req, res) => {
 // Update lease status
 router.put('/:id', async (req, res) => {
   try {
+    const existing = await prisma.lease.findUnique({
+      where: { id: req.params.id },
+      include: { unit: { include: { property: { select: { ownerId: true } } } } }
+    })
+    if (!existing) return res.status(404).json({ error: 'Lease not found' })
+    if (!canManageProperty(req.user!, existing.unit.property.ownerId)) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses ke sewa ini' })
+    }
+
     const { status } = req.body
     const lease = await prisma.lease.update({
-      where: { id: req.params.id },
+      where: { id: existing.id },
       data: { status }
     })
     if (status === 'EXPIRED' || status === 'TERMINATED') {

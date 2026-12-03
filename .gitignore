@@ -1,2 +1,10 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
 
+# Prisma generated client
 /generated/prisma
+
+# uploaded WhatsApp media (payment proofs)
+backend/uploads/
