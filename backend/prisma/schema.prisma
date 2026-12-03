@@ -7,12 +7,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  phone     String   @unique
-  waPhone   String?  @unique @map("wa_phone")
-  role      Role
-  createdAt DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid())
+  name         String
+  phone        String   @unique
+  waPhone      String?  @unique @map("wa_phone")
+  email        String?  @unique
+  passwordHash String?  @map("password_hash")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at")
 
   properties         Property[]
   leases             Lease[]
