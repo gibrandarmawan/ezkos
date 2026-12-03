@@ -93,7 +93,7 @@ Change the branch there if you deploy from `staging` instead.
 
 ## What happens on deploy
 
-1. Both images are built with layer caching and pushed to
+1. Both images are built for `linux/amd64` and `linux/arm64` and pushed to
    `ghcr.io/<owner>/ezkos-backend` and `ghcr.io/<owner>/ezkos-frontend`, tagged
    with the commit SHA and `latest`.
 2. The compose file is copied to the VPS.
@@ -118,6 +118,53 @@ docker compose -f docker-compose.prod.yml restart api
 docker compose -f docker-compose.prod.yml exec -T db \
   pg_dump -U propman propman | gzip > backup-$(date +%F).sql.gz
 ```
+
+### Migrating to another VPS
+
+There is nothing provider-specific in the stack. The only state is the Postgres
+volume (`pgdata`) and the `uploads` volume; config lives in `.env`; images come
+from GHCR and are multi-arch (`amd64` + `arm64`), so x86 and ARM hosts both work.
+
+1. Provision the new host (Docker + Compose), create the deploy directory, and
+   copy `.env` there. Leave the old host running.
+
+2. On the old host, back up the database and uploads:
+
+   ```bash
+   cd /opt/ezkos
+   docker compose -f docker-compose.prod.yml exec -T db \
+     pg_dump -U propman propman | gzip > backup.sql.gz
+   # The volume is prefixed with the compose project (usually the dir name):
+   docker volume ls | grep uploads
+   docker run --rm -v ezkos_uploads:/data -v "$PWD":/backup alpine \
+     tar czf /backup/uploads.tar.gz -C /data .
+   scp backup.sql.gz uploads.tar.gz .env docker-compose.prod.yml \
+     new-host:/opt/ezkos/
+   ```
+
+3. On the new host, start only Postgres, restore, then start the rest:
+
+   ```bash
+   cd /opt/ezkos
+   docker compose -f docker-compose.prod.yml up -d db
+   gunzip -c backup.sql.gz | docker compose -f docker-compose.prod.yml exec -T db \
+     psql -U propman -d propman
+   docker run --rm -v ezkos_uploads:/data -v "$PWD":/backup alpine \
+     tar xzf /backup/uploads.tar.gz -C /data
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+   The dump already contains the `_prisma_migrations` table, so the API's
+   `prisma migrate deploy` on boot is a no-op unless the dump predates a release.
+
+4. Lower the DNS TTL a day ahead, then repoint the A record at the new host.
+   Caddy/Let's Encrypt re-issues the certificate; Twilio's webhook URL does not
+   change because it is domain-based.
+
+5. Update `VPS_HOST` (and `VPS_USER`/`VPS_SSH_KEY` if they changed) in the GitHub
+   secrets, then re-run **Build and Deploy** or run
+   `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`
+   on the new host. Keep the old VM around for a day or two as a fallback.
 
 ### Rollback
 

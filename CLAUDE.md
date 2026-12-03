@@ -37,7 +37,7 @@ docker build -t ezkos-web ./frontend   # dashboard + nginx proxy image
 
 ## Deploy
 - `.github/workflows/ci.yml` — typecheck/build on push + PR.
-- `.github/workflows/deploy.yml` — push to `main` (or manual): builds both images, pushes to GHCR tagged `sha` + `latest`, then SSHes to the VPS and runs `docker compose up -d` with the commit's image tags pinned in `.deploy.env`.
+- `.github/workflows/deploy.yml` — push to `main` (or manual): builds both images for `linux/amd64` + `linux/arm64`, pushes to GHCR tagged `sha` + `latest`, then SSHes to the VPS and runs `docker compose up -d` with the commit's image tags pinned in `.deploy.env`.
 - `docker-compose.prod.yml` — VPS stack: `db` (Postgres 16), `api` (runs `prisma migrate deploy`, cron inside), `web` (nginx: SPA + proxy `/api`, `/uploads`, `/webhook`). Only `web` publishes `${WEB_PORT}` (80).
 - `deploy/README.md` — server setup, GitHub secrets, TLS, backups, rollback; `deploy/.env.prod.example` is the server env template.
 
