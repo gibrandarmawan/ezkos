@@ -36,10 +36,12 @@ docker build -t ezkos-web ./frontend   # dashboard + nginx proxy image
 ```
 
 ## Deploy
-- `.github/workflows/ci.yml` — typecheck/build on push + PR.
-- `.github/workflows/deploy.yml` — push to `main` (or manual): builds both images, pushes to GHCR tagged `sha` + `latest`, then SSHes to the VPS and runs `docker compose up -d` with the commit's image tags pinned in `.deploy.env`.
-- `docker-compose.prod.yml` — VPS stack: `db` (Postgres 16), `api` (runs `prisma migrate deploy`, cron inside), `web` (nginx: SPA + proxy `/api`, `/uploads`, `/webhook`). Only `web` publishes `${WEB_PORT}` (80).
-- `deploy/README.md` — server setup, GitHub secrets, TLS, backups, rollback; `deploy/.env.prod.example` is the server env template.
+- No credit card needed: free tiers only. `.github/workflows/ci.yml` — typecheck/build on push + PR.
+- `.github/workflows/deploy.yml` — push to `main` (or manual): generates Prisma client for linux/arm64, runs `neon deploy` for the `ezkosapi` Function, then builds the SPA with `VITE_API_URL`/`VITE_BASE_PATH` for GitHub Pages.
+- `.github/workflows/cron.yml` — scheduled (UTC): `POST /jobs/flush` every minute, `POST /jobs/reminders` at 01:00 UTC (08:00 WIB), both with `X-Cron-Secret`. Free for public repos.
+- `neon.ts` — declares the `ezkosapi` Function, its secrets, and a custom esbuild bundler that ships Prisma's ARM query engine. `backend/src/function.ts` + `lib/fetch-adapter.ts` expose Express as a `fetch(request)` handler; `DISABLE_CRON=1`.
+- Production services: Neon Functions (Express API) + Neon Postgres (`DATABASE_URL` injected), Cloudinary free (`CLOUDINARY_NAME`/`KEY`/`SECRET`) for payment proofs, GitHub Pages (dashboard). No VPS, no GCP, no Render. Local `docker-compose.yml` is dev Postgres only.
+- `deploy/README.md` — Neon/Cloudinary/Pages setup, GitHub secrets and variables, first login, rollback.
 
 ## Endpoints
 ```
