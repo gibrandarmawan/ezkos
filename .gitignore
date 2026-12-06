@@ -8,3 +8,5 @@
 
 # uploaded WhatsApp media (payment proofs)
 backend/uploads/
+.neon
+node_modules/

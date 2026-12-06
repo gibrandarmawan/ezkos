@@ -1,0 +1,40 @@
+name: Scheduled jobs
+
+# GitHub Actions cron runs in UTC. 01:00 UTC = 08:00 Asia/Jakarta.
+# Scheduled workflows are free for public repos and need no payment method.
+on:
+  schedule:
+    - cron: '* * * * *'
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  flush:
+    name: Send due notifications
+    if: github.event.schedule == '* * * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /jobs/flush
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error \
+            --request POST \
+            --header "X-Cron-Secret: $CRON_SECRET" \
+            "$API_BASE_URL/jobs/flush"
+
+  reminders:
+    name: Queue rent reminders
+    if: github.event.schedule == '0 1 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /jobs/reminders
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error \
+            --request POST \
+            --header "X-Cron-Secret: $CRON_SECRET" \
+            "$API_BASE_URL/jobs/reminders"

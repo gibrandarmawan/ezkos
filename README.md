@@ -43,13 +43,12 @@ Secrets live in `backend/.env` (see `backend/.env.example`).
 
 ## Deploy
 
-Pushes to `main` build and publish both Docker images to GHCR, then SSH into a
-VPS and run `docker compose up -d` (Postgres + API + nginx). See
-[`deploy/README.md`](deploy/README.md) for server setup, GitHub secrets, TLS,
-backups and rollback.
+Free tiers only, no credit card: the Express API runs as a **Neon Function**
+(`neon.ts`) next to **Neon Postgres**, the dashboard is on **GitHub Pages**,
+payment proofs go to **Cloudinary**, and cron is a scheduled **GitHub Actions**
+workflow. Pushes to `main` run `neon deploy` and publish the SPA. See
+[`deploy/README.md`](deploy/README.md) for setup and rollback.
 
 ```bash
-docker build -t ezkos-api ./backend       # API image
-docker build -t ezkos-web ./frontend      # dashboard + nginx proxy
-docker compose -f docker-compose.prod.yml up -d   # on the server
+neon deploy --env .env                    # deploy the API from the repo root
 ```

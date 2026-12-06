@@ -14,10 +14,14 @@ import Tenants from './pages/Tenants'
 import Units from './pages/Units'
 
 export default function App() {
+  // Vite's BASE_URL is "/ezkos/" on Pages and "/" locally; React Router wants
+  // no trailing slash.
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
   return (
     <AuthProvider>
       <ToastProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={basename}>
           <Routes>
             <Route path="login" element={<Login />} />
 

@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // Neon Functions runs on linux/arm64; include that engine for deployment.
+  binaryTargets = ["linux-arm64-openssl-3.0.x"]
 }
 datasource db {
   provider = "postgresql"

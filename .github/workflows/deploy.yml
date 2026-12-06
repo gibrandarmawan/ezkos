@@ -9,129 +9,97 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/ezkos
-
 jobs:
-  build:
-    name: Build and push images
+  api:
+    name: Deploy API to Neon Functions
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+      TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+      TWILIO_WHATSAPP_NUMBER: ${{ secrets.TWILIO_WHATSAPP_NUMBER }}
+      CLOUDINARY_NAME: ${{ secrets.CLOUDINARY_NAME }}
+      CLOUDINARY_KEY: ${{ secrets.CLOUDINARY_KEY }}
+      CLOUDINARY_SECRET: ${{ secrets.CLOUDINARY_SECRET }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - uses: actions/checkout@v4
 
-      # arm64 is emulated so the same images run on x86 VPSs and on ARM hosts
-      # (e.g. Oracle Cloud's free Ampere A1).
-      - uses: docker/setup-qemu-action@v3
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/setup-node@v4
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          node-version: "24"
 
-      - name: Backend metadata
-        id: backend-meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_PREFIX }}-backend
-          tags: |
-            type=sha,prefix=
-            type=raw,value=latest
+      - name: Install root dependencies
+        run: npm ci
 
-      - name: Build and push backend
-        id: backend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.backend-meta.outputs.tags }}
-          labels: ${{ steps.backend-meta.outputs.labels }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
 
-      - name: Frontend metadata
-        id: frontend-meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_PREFIX }}-frontend
-          tags: |
-            type=sha,prefix=
-            type=raw,value=latest
-
-      - name: Build and push frontend
-        id: frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.frontend-meta.outputs.tags }}
-          labels: ${{ steps.frontend-meta.outputs.labels }}
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
-
-  deploy:
-    name: Deploy to VPS
-    runs-on: ubuntu-latest
-    needs: build
-    environment: production
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Copy compose file to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          source: "docker-compose.prod.yml"
-          target: ${{ secrets.VPS_DEPLOY_DIR }}
-
-      - name: Deploy
-        uses: appleboy/ssh-action@v1.2.2
+      - name: Generate Prisma client for the Functions runtime
+        working-directory: backend
         env:
-          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
-          BACKEND_IMAGE: ${{ env.IMAGE_PREFIX }}-backend:${{ github.sha }}
-          FRONTEND_IMAGE: ${{ env.IMAGE_PREFIX }}-frontend:${{ github.sha }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: npx prisma generate
+
+      - name: Install Neon CLI
+        run: npm i -g neon@latest
+
+      - name: Write Function env file
+        run: |
+          printf 'JWT_SECRET=%s\nTWILIO_ACCOUNT_SID=%s\nTWILIO_AUTH_TOKEN=%s\nTWILIO_WHATSAPP_NUMBER=%s\nCLOUDINARY_NAME=%s\nCLOUDINARY_KEY=%s\nCLOUDINARY_SECRET=%s\nCRON_SECRET=%s\n' \
+            "$JWT_SECRET" "$TWILIO_ACCOUNT_SID" "$TWILIO_AUTH_TOKEN" \
+            "$TWILIO_WHATSAPP_NUMBER" "$CLOUDINARY_NAME" "$CLOUDINARY_KEY" \
+            "$CLOUDINARY_SECRET" "$CRON_SECRET" > .env
+
+      - name: Deploy function
+        id: deploy
+        run: |
+          neon deploy --yes --project-id "$NEON_PROJECT_ID" --env .env --no-env-pull
+          API_URL=$(neon functions get ezkosapi --project-id "$NEON_PROJECT_ID" -o json | jq -r .invocation_url)
+          echo "url=$API_URL" >> "$GITHUB_OUTPUT"
+
+  web:
+    name: Deploy dashboard to GitHub Pages
+    runs-on: ubuntu-latest
+    needs: api
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          envs: DEPLOY_DIR,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_USER,GHCR_TOKEN
-          script: |
-            set -euo pipefail
-            cd "$DEPLOY_DIR"
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-            if [ ! -f .env ]; then
-              echo "Missing $DEPLOY_DIR/.env. Create it from deploy/.env.prod.example." >&2
-              exit 1
-            fi
+      - name: Build dashboard
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ needs.api.outputs.url }}
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm ci
+          npm run build
 
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+      - uses: actions/configure-pages@v5
 
-            # Pin the deployed images to this commit; .env keeps the rest of the config.
-            touch .deploy.env
-            grep -v '^BACKEND_IMAGE=' .deploy.env | grep -v '^FRONTEND_IMAGE=' > .deploy.env.tmp || true
-            printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$BACKEND_IMAGE" "$FRONTEND_IMAGE" >> .deploy.env.tmp
-            mv .deploy.env.tmp .deploy.env
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
 
-            docker compose --env-file .env --env-file .deploy.env -f docker-compose.prod.yml pull
-            docker compose --env-file .env --env-file .deploy.env -f docker-compose.prod.yml up -d --remove-orphans
-            docker image prune -f
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
